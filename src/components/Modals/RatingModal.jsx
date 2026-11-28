@@ -1,0 +1,97 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyesKfS4l1pBGgsi1mzK4_B7N-5OtYM2vCJM-AZY3YvS1zSGXAFHr2xFWwxfg-9qJN7Nw/exec";
+
+const RatingModal = ({ isOpen, onClose }) => {
+  const [rating, setRating] = useState(0);
+  const [hasRated, setHasRated] = useState(false);
+
+  useEffect(() => {
+    const savedRating = localStorage.getItem('rating');
+    if (savedRating) {
+      setRating(parseInt(savedRating));
+      setHasRated(true);
+    }
+  }, [isOpen]);
+
+  const handleRate = (rate) => {
+    if (hasRated) return;
+    
+    setRating(rate);
+    setHasRated(true);
+    localStorage.setItem('rating', rate.toString());
+
+    let userID = localStorage.getItem('userID');
+    if (!userID) {
+      userID = Math.random().toString(36).substring(2);
+      localStorage.setItem('userID', userID);
+    }
+
+    fetch(SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ rating: rate, user: userID }),
+    }).catch(err => console.error("Rating Error:", err));
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div 
+          className="modal-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div 
+            className="modal-content"
+            initial={{ y: 50, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 50, opacity: 0 }}
+          >
+            <h3 className="modal-title">⭐ Rate this tool</h3>
+            <p className="modal-text">If this tool helped you, please rate</p>
+            
+            <div className="star-rating">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <motion.span 
+                  key={star}
+                  whileHover={!hasRated ? { scale: 1.2 } : {}}
+                  className={star <= rating ? 'star-filled' : 'star-empty'}
+                  style={{ cursor: hasRated ? 'default' : 'pointer' }}
+                  onClick={() => handleRate(star)}
+                >
+                  ★
+                </motion.span>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              {!hasRated && (
+                <button 
+                  className="btn btn-secondary" 
+                  onClick={() => {
+                    localStorage.setItem('popupClosed', 'true');
+                    onClose();
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  Maybe later
+                </button>
+              )}
+              <button 
+                className="btn btn-secondary" 
+                onClick={onClose}
+                style={{ flex: 1 }}
+              >
+                {hasRated ? "Close" : "Not now"}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+export default RatingModal;
